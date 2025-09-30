@@ -8,6 +8,7 @@ translations = {
         'nav_dashboard': '📊 Главная панель',
         'nav_analytics': '📈 Аналитика',
         'nav_tasks': '✅ Задачи',
+        'nav_periods': '📅 Периоды',
         'nav_settings': '⚙️ Настройки',
         
         # Dashboard
@@ -89,7 +90,32 @@ translations = {
         'confirm_clear': 'Подтвердить очистку',
         'data_cleared': 'Данные очищены',
         'change_history': 'История изменений',
-        'no_history': 'Нет истории изменений'
+        'no_history': 'Нет истории изменений',
+        
+        # Period Management
+        'period_management': 'Управление периодами',
+        'current_period': 'Текущий период',
+        'close_period': 'Закрыть период',
+        'period_name': 'Название периода',
+        'start_date': 'Дата начала',
+        'end_date': 'Дата окончания',
+        'close_period_confirm': 'Закрыть период и архивировать данные',
+        'period_closed': 'Период закрыт и данные архивированы',
+        'period_error': 'Ошибка работы с периодом',
+        'archived_periods': 'Архивированные периоды',
+        'no_periods': 'Нет архивированных периодов',
+        'view_period': 'Просмотр',
+        'compare_periods': 'Сравнить периоды',
+        'delete_period': 'Удалить',
+        'period_details': 'Детали периода',
+        'period_deleted': 'Период удалён',
+        'sections': 'Секций',
+        'reset_data_after_close': 'Очистить данные после закрытия периода',
+        'period_comparison': 'Сравнение периодов',
+        'select_periods': 'Выберите два периода для сравнения',
+        'compare': 'Сравнить',
+        'difference': 'Разница',
+        'change': 'Изменение'
     },
     
     'pl': {
@@ -97,6 +123,7 @@ translations = {
         'nav_dashboard': '📊 Panel główny',
         'nav_analytics': '📈 Analityka',
         'nav_tasks': '✅ Zadania',
+        'nav_periods': '📅 Okresy',
         'nav_settings': '⚙️ Ustawienia',
         
         # Dashboard
@@ -178,7 +205,32 @@ translations = {
         'confirm_clear': 'Potwierdź wyczyszczenie',
         'data_cleared': 'Dane wyczyszczone',
         'change_history': 'Historia zmian',
-        'no_history': 'Brak historii zmian'
+        'no_history': 'Brak historii zmian',
+        
+        # Period Management
+        'period_management': 'Zarządzanie okresami',
+        'current_period': 'Bieżący okres',
+        'close_period': 'Zamknij okres',
+        'period_name': 'Nazwa okresu',
+        'start_date': 'Data rozpoczęcia',
+        'end_date': 'Data zakończenia',
+        'close_period_confirm': 'Zamknij okres i archiwizuj dane',
+        'period_closed': 'Okres zamknięty i dane zarchiwizowane',
+        'period_error': 'Błąd obsługi okresu',
+        'archived_periods': 'Zarchiwizowane okresy',
+        'no_periods': 'Brak zarchiwizowanych okresów',
+        'view_period': 'Podgląd',
+        'compare_periods': 'Porównaj okresy',
+        'delete_period': 'Usuń',
+        'period_details': 'Szczegóły okresu',
+        'period_deleted': 'Okres usunięty',
+        'sections': 'Sekcje',
+        'reset_data_after_close': 'Wyczyść dane po zamknięciu okresu',
+        'period_comparison': 'Porównanie okresów',
+        'select_periods': 'Wybierz dwa okresy do porównania',
+        'compare': 'Porównaj',
+        'difference': 'Różnica',
+        'change': 'Zmiana'
     }
 }
 

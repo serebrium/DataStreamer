@@ -8,6 +8,7 @@ import datetime
 from utils.data_manager import DataManager
 from utils.analytics import Analytics
 from utils.task_manager import TaskManager
+from utils.period_manager import PeriodManager
 from utils.translations import get_text, set_language, get_available_languages
 
 # Page configuration
@@ -24,6 +25,7 @@ if 'initialized' not in st.session_state:
     st.session_state.data_manager = DataManager()
     st.session_state.analytics = Analytics()
     st.session_state.task_manager = TaskManager()
+    st.session_state.period_manager = PeriodManager()
     st.session_state.language = 'ru'
     st.session_state.current_page = 'dashboard'
 
@@ -52,6 +54,7 @@ with st.sidebar:
         'dashboard': get_text('nav_dashboard'),
         'analytics': get_text('nav_analytics'),
         'tasks': get_text('nav_tasks'),
+        'periods': get_text('nav_periods'),
         'settings': get_text('nav_settings')
     }
     
@@ -421,6 +424,139 @@ def render_settings():
     else:
         st.info(get_text('no_history'))
 
+def render_periods():
+    st.header(get_text('period_management'))
+    
+    tab1, tab2, tab3 = st.tabs([get_text('close_period'), get_text('archived_periods'), get_text('compare_periods')])
+    
+    with tab1:
+        st.subheader(get_text('current_period'))
+        
+        data = st.session_state.data_manager.get_data()
+        
+        col1, col2, col3 = st.columns(3)
+        with col1:
+            st.metric(get_text('total_records'), len(data))
+        with col2:
+            st.metric(get_text('total_wet'), f"{data['Mokre_netto'].sum():.1f}")
+        with col3:
+            st.metric(get_text('total_dry'), f"{data['Suche_netto'].sum():.1f}")
+        
+        st.markdown("---")
+        
+        with st.form("close_period_form"):
+            period_name = st.text_input(get_text('period_name'), value=f"Period {datetime.datetime.now().strftime('%B %Y')}")
+            
+            col1, col2 = st.columns(2)
+            with col1:
+                start_date = st.date_input(get_text('start_date'), value=datetime.date.today().replace(day=1))
+            with col2:
+                end_date = st.date_input(get_text('end_date'), value=datetime.date.today())
+            
+            reset_after_close = st.checkbox(get_text('reset_data_after_close'), value=True)
+            
+            submit = st.form_submit_button(get_text('close_period_confirm'), type="primary")
+            
+            if submit:
+                try:
+                    period_id = st.session_state.period_manager.close_period(
+                        period_name, start_date, end_date, data
+                    )
+                    
+                    if reset_after_close:
+                        st.session_state.data_manager.clear_data()
+                    
+                    st.success(get_text('period_closed'))
+                    st.rerun()
+                except Exception as e:
+                    st.error(f"{get_text('period_error')}: {str(e)}")
+    
+    with tab2:
+        st.subheader(get_text('archived_periods'))
+        
+        try:
+            periods = st.session_state.period_manager.get_all_periods()
+            
+            if periods:
+                for period in periods:
+                    with st.expander(f"📅 {period['period_name']} ({period['start_date']} - {period['end_date']})"):
+                        col1, col2, col3, col4 = st.columns(4)
+                        with col1:
+                            st.metric(get_text('total_records'), period['total_records'])
+                        with col2:
+                            st.metric(get_text('total_wet'), f"{period['total_wet']:.1f}")
+                        with col3:
+                            st.metric(get_text('total_dry'), f"{period['total_dry']:.1f}")
+                        with col4:
+                            st.metric(get_text('sections'), period['metadata'].get('sections', 0) if period['metadata'] else 0)
+                        
+                        if st.button(get_text('view_period'), key=f"view_{period['id']}"):
+                            period_data = st.session_state.period_manager.get_period_data(period['id'])
+                            st.dataframe(period_data, use_container_width=True)
+                        
+                        if st.button(get_text('delete_period'), key=f"delete_{period['id']}", type="secondary"):
+                            st.session_state.period_manager.delete_period(period['id'])
+                            st.success(get_text('period_deleted'))
+                            st.rerun()
+            else:
+                st.info(get_text('no_periods'))
+        except Exception as e:
+            st.error(f"{get_text('period_error')}: {str(e)}")
+    
+    with tab3:
+        st.subheader(get_text('period_comparison'))
+        
+        try:
+            periods = st.session_state.period_manager.get_all_periods()
+            
+            if len(periods) >= 2:
+                st.write(get_text('select_periods'))
+                
+                col1, col2 = st.columns(2)
+                with col1:
+                    period1 = st.selectbox(
+                        get_text('period_name') + " 1",
+                        options=periods,
+                        format_func=lambda x: f"{x['period_name']} ({x['start_date']} - {x['end_date']})"
+                    )
+                with col2:
+                    period2 = st.selectbox(
+                        get_text('period_name') + " 2",
+                        options=periods,
+                        format_func=lambda x: f"{x['period_name']} ({x['start_date']} - {x['end_date']})",
+                        index=min(1, len(periods)-1)
+                    )
+                
+                if st.button(get_text('compare'), type="primary"):
+                    comparison = st.session_state.period_manager.compare_periods(period1['id'], period2['id'])
+                    
+                    st.markdown("---")
+                    
+                    col1, col2, col3 = st.columns(3)
+                    
+                    with col1:
+                        st.metric(
+                            get_text('total_records'),
+                            period2['total_records'],
+                            delta=int(comparison['differences']['records_diff'])
+                        )
+                    with col2:
+                        st.metric(
+                            get_text('total_wet'),
+                            f"{period2['total_wet']:.1f}",
+                            delta=f"{comparison['differences']['wet_diff']:.1f}"
+                        )
+                    with col3:
+                        st.metric(
+                            get_text('total_dry'),
+                            f"{period2['total_dry']:.1f}",
+                            delta=f"{comparison['differences']['dry_diff']:.1f}"
+                        )
+            else:
+                st.info(get_text('no_periods'))
+        except Exception as e:
+            st.error(f"{get_text('period_error')}: {str(e)}")
+
 # Render current page
 if st.session_state.current_page == 'dashboard':
     render_dashboard()
@@ -428,5 +564,7 @@ elif st.session_state.current_page == 'analytics':
     render_analytics()
 elif st.session_state.current_page == 'tasks':
     render_tasks()
+elif st.session_state.current_page == 'periods':
+    render_periods()
 elif st.session_state.current_page == 'settings':
     render_settings()
