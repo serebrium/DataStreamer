@@ -305,6 +305,71 @@ def render_tasks():
 def render_settings():
     st.header(get_text('settings_title'))
     
+    # PDF Report Generation
+    st.subheader(get_text('pdf_report'))
+    
+    with st.expander(get_text('generate_pdf_report')):
+        col1, col2 = st.columns(2)
+        
+        with col1:
+            pdf_lang = st.selectbox(
+                get_text('report_language'),
+                options=['ru', 'pl'],
+                format_func=lambda x: '🇷🇺 Русский' if x == 'ru' else '🇵🇱 Polski'
+            )
+            include_summary = st.checkbox(get_text('include_summary'), value=True)
+            include_table = st.checkbox(get_text('include_table'), value=True)
+        
+        with col2:
+            include_tasks = st.checkbox(get_text('include_tasks'), value=True)
+            max_rows = st.number_input(get_text('max_table_rows'), min_value=10, max_value=100, value=50)
+        
+        if st.button(get_text('generate_pdf'), type="primary"):
+            try:
+                from utils.pdf_generator import PDFGenerator
+                from utils.analytics import Analytics
+                
+                pdf_gen = PDFGenerator(language=pdf_lang)
+                data = st.session_state.data_manager.get_data()
+                
+                # Get summary stats
+                analytics = Analytics()
+                summary_stats = {
+                    'total_records': len(data),
+                    'total_wet': data['Mokre_netto'].sum(),
+                    'total_dry': data['Suche_netto'].sum(),
+                    'unique_sections': data['Sekcja'].nunique()
+                }
+                
+                # Get tasks if needed
+                tasks = None
+                if include_tasks:
+                    tasks = st.session_state.task_manager.get_tasks()
+                
+                # Limit data rows
+                limited_data = data.head(max_rows) if include_table else None
+                
+                # Generate PDF
+                pdf_data = pdf_gen.generate_report(
+                    data=limited_data,
+                    summary_stats=summary_stats,
+                    tasks=tasks,
+                    include_summary=include_summary,
+                    include_table=include_table,
+                    include_tasks=include_tasks
+                )
+                
+                # Download button
+                st.download_button(
+                    label=get_text('download_pdf'),
+                    data=pdf_data,
+                    file_name=f"production_report_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf",
+                    mime="application/pdf"
+                )
+                st.success(get_text('pdf_generated'))
+            except Exception as e:
+                st.error(f"{get_text('pdf_error')}: {str(e)}")
+    
     # Export section
     st.subheader(get_text('export_data'))
     
