@@ -1,0 +1,29 @@
+# Byte-compiled / cache
+__pycache__/
+*.py[cod]
+
+# Replit/local state
+.local/
+.replit
+
+# VSCode
+.vscode/
+
+# Python env
+.venv/
+venv/
+ENV/
+
+# OS files
+.DS_Store
+
+# Logs
+*.log
+
+# Data artifacts (optional)
+*.sqlite3
+*.db
+
+# Build
+build/
+dist/
