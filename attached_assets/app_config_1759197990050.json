@@ -1,0 +1,30 @@
+{
+  "title": "Smart Sheet - Система управления производственными данными",
+  "data_source": "production_data.csv",
+  "features": {
+    "data_management": {
+      "add_record": true,
+      "edit_record": true,
+      "delete_record": true,
+      "bulk_operations": true
+    },
+    "analytics": {
+      "weight_charts": true,
+      "color_distribution": true,
+      "section_comparison": true,
+      "container_stats": true
+    },
+    "task_management": {
+      "task_tracking": true,
+      "progress_monitoring": true,
+      "notifications": true,
+      "deadline_alerts": true
+    },
+    "export_import": {
+      "csv_export": true,
+      "excel_export": true,
+      "json_export": true,
+      "backup_restore": true
+    }
+  }
+}
