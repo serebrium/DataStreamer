@@ -1,25 +1,117 @@
-version: "3.9"
+# === Project Context ===
+Stack: Python 3.11, Streamlit, Postgres 16 (docker-compose), psycopg2, Plotly, ReportLab.
+Services: db=postgres:16, app=Streamlit. Порты: app 5001->5000, db 5432->5432.
+Secrets: .env. DATABASE_URL приходит из compose. Пароли не хардкодить в коде.
+Healthchecks включены для db и app.
+
+# === Invariants (не нарушать) ===
+- Не менять имена сервисов docker-compose и схему портов.
+- В коде не формировать строку подключения вручную. Использовать env `DATABASE_URL`.
+- Не удалять строки, не связанные с задачей. Изменения точечные и добавочные.
+- У всех кнопок Streamlit должен быть стабильный `key`. Не использовать `width="stretch"`. Использовать `use_container_width=True`.
+- Любые submit‑действия внутри `st.form(...)` → `st.form_submit_button(...)` с валидацией и `st.rerun()` после успеха.
+- Операции БД через менеджеры (`utils/db_manager.py`, `utils/*_manager.py`). Исключения логировать. UI‑ошибки через `st.error()`.
+- Не хардкодить пути для отчётов/загрузок. Использовать `reports/`, `uploads/` из корня проекта.
+
+# === Definition of Done (DoD) ===
+UI/Функции:
+- Data: добавление/удаление записи работает. После добавления запись видна в таблице. State корректно сбрасывается.
+- Tasks: создание, смена статуса, удаление работают. Счётчики по статусам корректны.
+- Periods: закрытие периода без ошибок. Период появляется в архиве. Просмотр/удаление архивов и сравнение периодов работают при ≥2 периодах.
+- Reports: генерируется PDF (ReportLab), доступна скачка через `st.download_button`. Файлы появляются в `./reports`.
+Стабильность:
+- `docker compose ps` → оба сервиса `Up (healthy)`.
+- Логи `app` без исключений.
+- БД инициализируется через `init.sql` и содержит 5 таблиц: tasks, periods, archived_production, archives, change_history.
+
+# === Code Style ===
+- Python: стандартный `logging`, без `print` в прод‑логике. Понятные сообщения исключений.
+- Типы: по месту `Optional[...]`, `Union[...]`. Публичные функции с аннотациями.
+- UI‑состояние: доступ к `st.session_state[...]` только после проверки ключа и с дефолтами.
+
+# === Dev Commands ===
+Запуск/сборка:
+- `docker compose up -d --build`
+Здоровье:
+- `docker inspect -f '{{.State.Health.Status}}' $(docker compose ps -q db)`
+- `docker inspect -f '{{.State.Health.Status}}' $(docker compose ps -q app)`
+HTTP/UI:
+- `curl -I http://localhost:5001`
+Логи:
+- `docker compose logs -f --tail=200 app`
+БД:
+- `docker compose exec db bash -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "\\dt"'`
+Бэкап:
+- `docker compose exec db pg_dump -U postgres -d smartsheet | gzip > backup_$(date +%F_%H%M).sql.gz`
+
+# === PR Checklist ===
+- [ ] Новые/изменённые кнопки имеют уникальные `key`.
+- [ ] Нет `width="stretch"`. Визуальные элементы используют `use_container_width=True`.
+- [ ] Все `st.form(...)` завершаются на `st.form_submit_button(...)`.
+- [ ] Ошибки ловятся и показываются пользователю (`st.error()`), в логах — без tracebacks.
+- [ ] Не добавлены секреты и пароли в код/репозиторий. `.env` не коммитится.
+- [ ] `docker compose up -d --build` → оба `healthy`. UI отвечает 200.
+- [ ] Генерация PDF проходит локально. Файл появляется в `reports/`.
+
+# === Запреты ===
+- Запрещено изменять имена сервисов и порты в compose.
+- Запрещено хардкодить пароли/токены/URL в исходниках.
+- Запрещено удалять/перемещать файлы схемы БД и скрипты тестов без согласования.
+
+# === Notes для Cursor ===
+- Запросы: краткие, с чёткими целями. Каждая правка — отдельный коммит/патч.
+- При каскадных изменениях: сначала интерфейс (UI), затем менеджеры, затем минимум SQL.
+- При сомнениях — выводить дифф и короткое резюме изменения.
+
 services:
   db:
     image: postgres:16
+    env_file:
+      - .env
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: pass
-      POSTGRES_DB: smartsheet
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pass}
+      POSTGRES_DB: ${POSTGRES_DB:-smartsheet}
     ports:
       - "5432:5432"   # если занят: "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   app:
     build: .
+    env_file:
+      - .env
     environment:
-      DATABASE_URL: postgresql://postgres:pass@db:5432/smartsheet
+      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:pass@db:5432/smartsheet?sslmode=prefer}
     ports:
       - "5001:5000"
     depends_on:
       - db
     volumes:
       - ./:/app
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket,sys; s=socket.create_connection(('localhost',5000),2); s.close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 volumes:
   pgdata:

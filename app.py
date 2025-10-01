@@ -1,25 +1,22 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-import plotly.graph_objects as go
-import json
 import io
 import datetime
-from utils.data_manager import DataManager
+
+from security.auth import ensure_authenticated
 from utils.analytics import Analytics
-from utils.task_manager import TaskManager
+from utils.data_manager import DataManager
 from utils.period_manager import PeriodManager
-from utils.translations import get_text, set_language, get_available_languages
+from utils.task_manager import TaskManager
+from utils.translations import get_available_languages, get_text, set_language
 
-# Page configuration
-st.set_page_config(
-    page_title="Smart Sheet - Производственные данные",
-    page_icon="📊",
-    layout="wide",
-    initial_sidebar_state="expanded"
-)
+st.set_page_config(page_title="DataStreamer", layout="wide")
 
-# Initialize session state
+user = ensure_authenticated()
+
+st.session_state['authenticated_user'] = user
+
 if 'initialized' not in st.session_state:
     st.session_state.initialized = True
     st.session_state.data_manager = DataManager()
@@ -27,41 +24,27 @@ if 'initialized' not in st.session_state:
     st.session_state.task_manager = TaskManager()
     st.session_state.period_manager = PeriodManager()
     st.session_state.language = 'ru'
-    st.session_state.current_page = 'dashboard'
+    set_language('ru')
 
-# Language selector in sidebar
+if "show_add_panel" not in st.session_state:
+    st.session_state.show_add_panel = False
+
 with st.sidebar:
-    st.title("🏭 Smart Sheet")
-    
-    # Language selection
+    st.title("🏭 DataStreamer")
     lang_options = get_available_languages()
     selected_lang = st.selectbox(
         "Язык / Język",
         options=list(lang_options.keys()),
         format_func=lambda x: lang_options[x],
-        index=0 if st.session_state.language == 'ru' else 1
+        index=list(lang_options.keys()).index(st.session_state.language) if st.session_state.language in lang_options else 0,
+        key="language_select",
     )
-    
     if selected_lang != st.session_state.language:
         st.session_state.language = selected_lang
         set_language(selected_lang)
         st.rerun()
-    
-    # Navigation
     st.markdown("---")
-    
-    pages = {
-        'dashboard': get_text('nav_dashboard'),
-        'analytics': get_text('nav_analytics'),
-        'tasks': get_text('nav_tasks'),
-        'periods': get_text('nav_periods'),
-        'settings': get_text('nav_settings')
-    }
-    
-    for page_key, page_name in pages.items():
-        if st.button(page_name, width="stretch", type="primary" if st.session_state.current_page == page_key else "secondary"):
-            st.session_state.current_page = page_key
-            st.rerun()
+    st.caption("Используйте вкладки вверху для навигации по разделам.")
 
 # Main content area
 def render_dashboard():
@@ -74,9 +57,9 @@ def render_dashboard():
         st.subheader(get_text('production_data'))
     
     with col2:
-        if st.button(get_text('add_record'), type="primary"):
-            st.session_state.show_add_modal = True
-    
+        if st.button(get_text('add_record'), key="add_record_btn", type="primary"):
+            st.session_state.show_add_panel = True
+
     with col3:
         uploaded_file = st.file_uploader(get_text('import_csv'), type=['csv'], label_visibility="collapsed")
         if uploaded_file is not None:
@@ -87,12 +70,52 @@ def render_dashboard():
                 st.rerun()
             except Exception as e:
                 st.error(f"{get_text('import_error')}: {str(e)}")
-    
+
+    # Add Record UI (modal if available, else expander)
+    if st.session_state.get("show_add_panel"):
+        container = st.modal(get_text('add_record')) if hasattr(st, "modal") else st.expander(get_text('add_record'), expanded=True)
+        with container:
+            with st.form("add_record_form", clear_on_submit=True):
+                c1, c2, c3 = st.columns(3)
+                with c1:
+                    nr = st.number_input(get_text('number'), min_value=1, step=1, key="ar_nr")
+                    sekcja = st.text_input(get_text('section'), key="ar_sekcja")
+                with c2:
+                    mokre = st.number_input(get_text('wet_net'), min_value=0.0, step=0.1, format="%.1f", key="ar_mokre")
+                    suche = st.number_input(get_text('dry_net'), min_value=0.0, step=0.1, format="%.1f", key="ar_suche")
+                with c3:
+                    kolor = st.text_input(get_text('color'), key="ar_kolor")
+                    pojemnik = st.text_input(get_text('container'), key="ar_pojemnik")
+
+                col_ok, col_cancel = st.columns(2)
+                ok = col_ok.form_submit_button(get_text('add_record'))
+                cancel = col_cancel.form_submit_button(get_text('cancel'))
+
+            if ok:
+                try:
+                    st.session_state.data_manager.add_record({
+                        "Nr": int(nr),
+                        "Sekcja": (sekcja or "").strip(),
+                        "Mokre_netto": float(mokre),
+                        "Suche_netto": float(suche),
+                        "Kolor": (kolor or "").strip(),
+                        "Pojemnik": (pojemnik or "").strip(),
+                    })
+                    st.session_state.show_add_panel = False
+                    st.success(get_text('record_added'))
+                    st.rerun()
+                except Exception as e:
+                    st.error(f"{get_text('add_error')}: {e}")
+
+            if cancel:
+                st.session_state.show_add_panel = False
+                st.rerun()
     # Filters
     st.subheader(get_text('filters'))
     filter_col1, filter_col2, filter_col3, filter_col4 = st.columns(4)
     
-    data = st.session_state.data_manager.get_data()
+    with st.spinner("Загрузка данных..."):
+        data = st.session_state.data_manager.get_data()
     
     with filter_col1:
         search_term = st.text_input(get_text('search'), placeholder=get_text('search_placeholder'))
@@ -124,7 +147,7 @@ def render_dashboard():
         # Display editable dataframe
         edited_df = st.data_editor(
             filtered_data,
-            width="stretch",
+            use_container_width=True,
             num_rows="dynamic",
             column_config={
                 "Nr": st.column_config.NumberColumn(get_text('number'), min_value=1),
@@ -162,7 +185,8 @@ def render_dashboard():
 def render_analytics():
     st.header(get_text('analytics_title'))
     
-    data = st.session_state.data_manager.get_data()
+    with st.spinner("Загрузка данных..."):
+        data = st.session_state.data_manager.get_data()
     
     if data.empty:
         st.info(get_text('no_data_analytics'))
@@ -200,7 +224,11 @@ def render_analytics():
                 title=get_text('weight_by_section'),
                 labels={'value': get_text('weight'), 'variable': get_text('type')}
             )
-            st.plotly_chart(fig_section, width="stretch")
+            st.plotly_chart(
+                fig_section,
+                use_container_width=True,
+                config={"displaylogo": False, "displayModeBar": False}
+            )
     
     with chart_col2:
         st.subheader(get_text('color_distribution'))
@@ -212,7 +240,11 @@ def render_analytics():
                 names='Kolor',
                 title=get_text('color_distribution')
             )
-            st.plotly_chart(fig_color, width="stretch")
+            st.plotly_chart(
+                fig_color,
+                use_container_width=True,
+                config={"displaylogo": False, "displayModeBar": False}
+            )
     
     # Container usage
     st.subheader(get_text('container_usage'))
@@ -225,13 +257,17 @@ def render_analytics():
             title=get_text('container_usage'),
             labels={'count': get_text('count'), 'Pojemnik': get_text('container')}
         )
-        st.plotly_chart(fig_container, width="stretch")
+        st.plotly_chart(
+            fig_container,
+            use_container_width=True,
+            config={"displaylogo": False, "displayModeBar": False}
+        )
 
 def render_tasks():
     st.header(get_text('task_management'))
     
-    # Task stats
-    tasks = st.session_state.task_manager.get_tasks()
+    with st.spinner("Загрузка задач..."):
+        tasks = st.session_state.task_manager.get_tasks()
     
     col1, col2, col3 = st.columns(3)
     
@@ -307,6 +343,7 @@ def render_tasks():
 
 def render_settings():
     st.header(get_text('settings_title'))
+    st.caption(f"🔐 Пользователь: {st.session_state.get('authenticated_user', 'unknown')}")
     
     # PDF Report Generation
     st.subheader(get_text('pdf_report'))
@@ -327,46 +364,42 @@ def render_settings():
             include_tasks = st.checkbox(get_text('include_tasks'), value=True)
             max_rows = st.number_input(get_text('max_table_rows'), min_value=10, max_value=100, value=50)
         
-        if st.button(get_text('generate_pdf'), type="primary"):
+        if st.button(get_text('generate_pdf'), key="generate_pdf_btn", type="primary"):
             try:
-                from utils.pdf_generator import PDFGenerator
-                from utils.analytics import Analytics
-                
-                pdf_gen = PDFGenerator(language=pdf_lang)
-                data = st.session_state.data_manager.get_data()
-                
-                # Get summary stats
-                analytics = Analytics()
-                summary_stats = {
-                    'total_records': len(data),
-                    'total_wet': data['Mokre_netto'].sum(),
-                    'total_dry': data['Suche_netto'].sum(),
-                    'unique_sections': data['Sekcja'].nunique()
-                }
-                
-                # Get tasks if needed
-                tasks = None
-                if include_tasks:
-                    tasks = st.session_state.task_manager.get_tasks()
-                
-                # Limit data rows
-                limited_data = data.head(max_rows) if include_table else None
-                
-                # Generate PDF
-                pdf_data = pdf_gen.generate_report(
-                    data=limited_data,
-                    summary_stats=summary_stats,
-                    tasks=tasks,
-                    include_summary=include_summary,
-                    include_table=include_table,
-                    include_tasks=include_tasks
-                )
-                
-                # Download button
+                with st.spinner("Формируем PDF..."):
+                    from utils.pdf_generator import PDFGenerator
+                    from utils.analytics import Analytics
+
+                    pdf_gen = PDFGenerator(language=pdf_lang)
+                    data = st.session_state.data_manager.get_data()
+
+                    analytics = Analytics()
+                    summary_stats = {
+                        'total_records': len(data),
+                        'total_wet': data['Mokre_netto'].sum(),
+                        'total_dry': data['Suche_netto'].sum(),
+                        'unique_sections': data['Sekcja'].nunique()
+                    }
+
+                    tasks = None
+                    if include_tasks:
+                        tasks = st.session_state.task_manager.get_tasks()
+
+                    limited_data = data.head(max_rows) if include_table else None
+
+                    pdf_data = pdf_gen.generate_report(
+                        data=limited_data,
+                        summary_stats=summary_stats,
+                        tasks=tasks,
+                        include_summary=include_summary,
+                        include_table=include_table,
+                        include_tasks=include_tasks
+                    )
+
                 st.download_button(
                     label=get_text('download_pdf'),
                     data=pdf_data,
-                    file_name=f"production_report_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf",
+                    file_name=f"production_report_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}".pdf,
                     mime="application/pdf"
                 )
                 st.success(get_text('pdf_generated'))
@@ -379,7 +412,7 @@ def render_settings():
     col1, col2 = st.columns(2)
     
     with col1:
-        if st.button(get_text('export_csv'), type="primary"):
+        if st.button(get_text('export_csv'), key="export_csv_btn", type="primary"):
             data = st.session_state.data_manager.get_data()
             csv_buffer = io.StringIO()
             data.to_csv(csv_buffer, index=False)
@@ -393,7 +426,7 @@ def render_settings():
             )
     
     with col2:
-        if st.button(get_text('export_json'), type="primary"):
+        if st.button(get_text('export_json'), key="export_json_btn", type="primary"):
             data = st.session_state.data_manager.get_data()
             json_data = data.to_json(orient='records', force_ascii=False, indent=2)
             
@@ -407,7 +440,7 @@ def render_settings():
     # Data management
     st.subheader(get_text('data_management'))
     
-    if st.button(get_text('clear_all_data'), type="secondary"):
+    if st.button(get_text('clear_all_data'), key="clear_all_data_btn", type="secondary"):
         if st.checkbox(get_text('confirm_clear')):
             st.session_state.data_manager.clear_data()
             st.session_state.task_manager.clear_tasks()
@@ -432,7 +465,8 @@ def render_periods():
     with tab1:
         st.subheader(get_text('current_period'))
         
-        data = st.session_state.data_manager.get_data()
+        with st.spinner("Загрузка данных..."):
+            data = st.session_state.data_manager.get_data()
         
         col1, col2, col3 = st.columns(3)
         with col1:
@@ -459,9 +493,10 @@ def render_periods():
             
             if submit:
                 try:
-                    period_id = st.session_state.period_manager.close_period(
-                        period_name, start_date, end_date, data
-                    )
+                    with st.spinner("Закрываем период..."):
+                        period_id = st.session_state.period_manager.close_period(
+                            period_name, start_date, end_date, data
+                        )
                     
                     if reset_after_close:
                         st.session_state.data_manager.clear_data()
@@ -475,7 +510,8 @@ def render_periods():
         st.subheader(get_text('archived_periods'))
         
         try:
-            periods = st.session_state.period_manager.get_all_periods()
+            with st.spinner("Загрузка периодов..."):
+                periods = st.session_state.period_manager.get_all_periods()
             
             if periods:
                 for period in periods:
@@ -490,11 +526,12 @@ def render_periods():
                         with col4:
                             st.metric(get_text('sections'), period['metadata'].get('sections', 0) if period['metadata'] else 0)
                         
-                        if st.button(get_text('view_period'), key=f"view_{period['id']}"):
-                            period_data = st.session_state.period_manager.get_period_data(period['id'])
+                        if st.button(get_text('view_period'), key=f"view_period_{period['id']}"):
+                            with st.spinner("Загрузка данных периода..."):
+                                period_data = st.session_state.period_manager.get_period_data(period['id'])
                             st.dataframe(period_data, use_container_width=True)
                         
-                        if st.button(get_text('delete_period'), key=f"delete_{period['id']}", type="secondary"):
+                        if st.button(get_text('delete_period'), key=f"delete_period_{period['id']}", type="secondary"):
                             st.session_state.period_manager.delete_period(period['id'])
                             st.success(get_text('period_deleted'))
                             st.rerun()
@@ -507,7 +544,8 @@ def render_periods():
         st.subheader(get_text('period_comparison'))
         
         try:
-            periods = st.session_state.period_manager.get_all_periods()
+            with st.spinner("Загрузка периодов..."):
+                periods = st.session_state.period_manager.get_all_periods()
             
             if len(periods) >= 2:
                 st.write(get_text('select_periods'))
@@ -527,8 +565,9 @@ def render_periods():
                         index=min(1, len(periods)-1)
                     )
                 
-                if st.button(get_text('compare'), type="primary"):
-                    comparison = st.session_state.period_manager.compare_periods(period1['id'], period2['id'])
+                if st.button(get_text('compare'), key="compare_btn", type="primary"):
+                    with st.spinner("Выполняем сравнение..."):
+                        comparison = st.session_state.period_manager.compare_periods(period1['id'], period2['id'])
                     
                     st.markdown("---")
                     
@@ -557,14 +596,29 @@ def render_periods():
         except Exception as e:
             st.error(f"{get_text('period_error')}: {str(e)}")
 
-# Render current page
-if st.session_state.current_page == 'dashboard':
+# Главные вкладки приложения
+(
+    tab_dash,
+    tab_analytics,
+    tab_tasks,
+    tab_settings,
+) = st.tabs([
+    "📊 Главная панель",
+    "📈 Аналитика",
+    "✅ Задачи",
+    "⚙️ Настройки",
+])
+
+with tab_dash:
     render_dashboard()
-elif st.session_state.current_page == 'analytics':
+
+with tab_analytics:
     render_analytics()
-elif st.session_state.current_page == 'tasks':
+
+with tab_tasks:
     render_tasks()
-elif st.session_state.current_page == 'periods':
-    render_periods()
-elif st.session_state.current_page == 'settings':
+
+with tab_settings:
     render_settings()
+    st.divider()
+    render_periods()

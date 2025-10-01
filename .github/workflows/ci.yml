@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: pass
+          POSTGRES_USER: postgres
+          POSTGRES_DB: smartsheet
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd="pg_isready -U postgres" --health-interval=10s
+          --health-timeout=5s --health-retries=5
+    env:
+      DATABASE_URL: postgresql://postgres:pass@localhost:5432/smartsheet
+      PIP_DISABLE_PIP_VERSION_CHECK: 1
+      PYTHONUNBUFFERED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install black flake8 mypy pytest
+      - name: Wait for Postgres
+        run: |
+          for i in {1..20}; do pg_isready -h localhost -p 5432 && break || sleep 2; done
+      - name: Init DB (если есть init.sql)
+        run: |
+          if [ -f init.sql ]; then psql "$DATABASE_URL" -f init.sql; fi
+      - name: Lint
+        run: |
+          black --check .
+          flake8 .
+          mypy --ignore-missing-imports .
+      - name: Tests
+        run: pytest -q

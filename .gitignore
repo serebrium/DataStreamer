@@ -27,3 +27,27 @@ ENV/
 # Build
 build/
 dist/
+
+# Secrets and env
+.env
+.env.*
+!.env.example
+*.env
+.streamlit/*
+!.streamlit/
+!.streamlit/config.toml
+.streamlit/secrets.toml
+
+# Python tooling caches
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+
+# IDE
+.idea/
+
+# Reports and artifacts
+reports/
+*.pdf
