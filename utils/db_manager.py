@@ -56,6 +56,36 @@ class DatabaseManager:
                     )
                 """)
                 
+                # Periods table
+                cur.execute("""
+                    CREATE TABLE IF NOT EXISTS periods (
+                        id SERIAL PRIMARY KEY,
+                        period_name TEXT NOT NULL,
+                        start_date DATE NOT NULL,
+                        end_date DATE NOT NULL,
+                        status TEXT DEFAULT 'closed',
+                        total_records INTEGER DEFAULT 0,
+                        total_wet DOUBLE PRECISION DEFAULT 0,
+                        total_dry DOUBLE PRECISION DEFAULT 0,
+                        metadata JSONB,
+                        closed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    )
+                """)
+                
+                # Archived production data linked to periods
+                cur.execute("""
+                    CREATE TABLE IF NOT EXISTS archived_production (
+                        id SERIAL PRIMARY KEY,
+                        period_id INTEGER REFERENCES periods(id) ON DELETE CASCADE,
+                        nr INTEGER,
+                        sekcja TEXT,
+                        mokre_netto DOUBLE PRECISION,
+                        suche_netto DOUBLE PRECISION,
+                        kolor TEXT,
+                        pojemnik TEXT
+                    )
+                """)
+                
                 conn.commit()
         finally:
             conn.close()
