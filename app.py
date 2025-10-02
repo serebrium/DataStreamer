@@ -98,15 +98,24 @@ def render_dashboard():
         search_term = st.text_input(get_text('search'), placeholder=get_text('search_placeholder'))
     
     with filter_col2:
-        sections = [''] + sorted(data['Sekcja'].dropna().unique().tolist())
+        if not data.empty and 'Sekcja' in data.columns:
+            sections = [''] + sorted(data['Sekcja'].dropna().unique().tolist())
+        else:
+            sections = ['']
         section_filter = st.selectbox(get_text('section'), sections)
     
     with filter_col3:
-        colors = [''] + sorted(data['Kolor'].dropna().unique().tolist())
+        if not data.empty and 'Kolor' in data.columns:
+            colors = [''] + sorted(data['Kolor'].dropna().unique().tolist())
+        else:
+            colors = ['']
         color_filter = st.selectbox(get_text('color'), colors)
     
     with filter_col4:
-        containers = [''] + sorted(data['Pojemnik'].dropna().unique().tolist())
+        if not data.empty and 'Pojemnik' in data.columns:
+            containers = [''] + sorted(data['Pojemnik'].dropna().unique().tolist())
+        else:
+            containers = ['']
         container_filter = st.selectbox(get_text('container'), containers)
     
     # Apply filters

@@ -93,7 +93,11 @@ class Analytics:
         
         # Calculate dry/wet ratio as efficiency metric
         efficiency_data = data.copy()
-        efficiency_data['efficiency'] = efficiency_data['Suche_netto'] / efficiency_data['Mokre_netto']
+        # Avoid division by zero
+        efficiency_data['efficiency'] = efficiency_data.apply(
+            lambda row: row['Suche_netto'] / row['Mokre_netto'] if row['Mokre_netto'] > 0 else 0, 
+            axis=1
+        )
         efficiency_data['efficiency'] = efficiency_data['efficiency'].fillna(0)
         
         # Group by section

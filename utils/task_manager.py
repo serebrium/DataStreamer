@@ -4,10 +4,17 @@ from utils.db_manager import DatabaseManager
 
 class TaskManager:
     def __init__(self):
-        self.db = DatabaseManager()
+        try:
+            self.db = DatabaseManager()
+        except Exception as e:
+            print(f"Warning: Database not available: {e}")
+            self.db = None
     
     def add_task(self, title, description="", priority="medium", deadline=None):
         """Add a new task"""
+        if not self.db:
+            return None
+            
         task_id = str(uuid.uuid4())
         query = """
             INSERT INTO tasks (id, title, description, priority, status, deadline, created_at, updated_at)
@@ -24,6 +31,9 @@ class TaskManager:
     
     def get_tasks(self):
         """Get all tasks"""
+        if not self.db:
+            return []
+            
         query = "SELECT * FROM tasks ORDER BY created_at DESC"
         results = self.db.execute_query(query, fetch=True)
         
@@ -44,6 +54,9 @@ class TaskManager:
     
     def get_task(self, task_id):
         """Get a specific task by ID"""
+        if not self.db:
+            return None
+            
         query = "SELECT * FROM tasks WHERE id = %s"
         results = self.db.execute_query(query, (task_id,), fetch=True)
         
@@ -60,6 +73,9 @@ class TaskManager:
     
     def update_task_status(self, task_id, new_status):
         """Update task status"""
+        if not self.db:
+            return False
+            
         query = """
             UPDATE tasks 
             SET status = %s, updated_at = %s 
@@ -70,7 +86,7 @@ class TaskManager:
     
     def update_task(self, task_id, **kwargs):
         """Update task fields"""
-        if not kwargs:
+        if not self.db or not kwargs:
             return False
         
         # Build dynamic update query
@@ -95,12 +111,18 @@ class TaskManager:
     
     def delete_task(self, task_id):
         """Delete a task"""
+        if not self.db:
+            return False
+            
         query = "DELETE FROM tasks WHERE id = %s"
         self.db.execute_query(query, (task_id,))
         return True
     
     def get_tasks_by_status(self, status):
         """Get tasks filtered by status"""
+        if not self.db:
+            return []
+            
         query = "SELECT * FROM tasks WHERE status = %s ORDER BY created_at DESC"
         results = self.db.execute_query(query, (status,), fetch=True)
         
@@ -119,6 +141,9 @@ class TaskManager:
     
     def get_overdue_tasks(self):
         """Get overdue tasks"""
+        if not self.db:
+            return []
+            
         query = """
             SELECT * FROM tasks 
             WHERE status != 'completed' 
@@ -142,6 +167,9 @@ class TaskManager:
     
     def get_upcoming_tasks(self, days=7):
         """Get tasks due within specified days"""
+        if not self.db:
+            return []
+            
         query = """
             SELECT * FROM tasks 
             WHERE status != 'completed' 
@@ -166,6 +194,15 @@ class TaskManager:
     
     def get_task_stats(self):
         """Get task statistics"""
+        if not self.db:
+            return {
+                'total': 0,
+                'new': 0,
+                'in_progress': 0,
+                'completed': 0,
+                'overdue': 0
+            }
+            
         query = """
             SELECT 
                 COUNT(*) as total,
@@ -190,5 +227,9 @@ class TaskManager:
     
     def clear_tasks(self):
         """Clear all tasks"""
+        if not self.db:
+            return False
+            
         query = "DELETE FROM tasks"
         self.db.execute_query(query)
+        return True
