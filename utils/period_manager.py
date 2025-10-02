@@ -32,10 +32,16 @@ def _normalize_period(row: Mapping[str, Any]) -> Dict[str, Any]:
             period[key] = value.isoformat()
     metadata = period.get("metadata")
     if isinstance(metadata, str):
-        try:
-            period["metadata"] = json.loads(metadata)
-        except json.JSONDecodeError:
-            period["metadata"] = metadata
+        metadata_str = metadata.strip()
+        if metadata_str:
+            try:
+                period["metadata"] = json.loads(metadata_str)
+            except json.JSONDecodeError:
+                period["metadata"] = metadata
+        else:
+            period["metadata"] = {}
+    elif metadata is None:
+        period["metadata"] = None
     return period
 
 
