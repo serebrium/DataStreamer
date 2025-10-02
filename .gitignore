@@ -27,3 +27,35 @@ ENV/
 # Build
 build/
 dist/
+
+# Secrets and env
+.env
+.env.*
+!.env.example
+*.env
+.streamlit/*
+!.streamlit/
+!.streamlit/config.toml
+.streamlit/secrets.toml
+
+# Python tooling caches
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+
+# IDE
+.idea/
+
+# Reports and artifacts
+reports/
+*.pdf
+
+# Archive (optional - remove this line if you want to track archive/)
+archive/
+
+# Cleanup reports (temporary documentation)
+CLEANUP_REPORT.md
+BEFORE_AFTER.md
+PROJECT_CLEANUP_SUMMARY.txt
