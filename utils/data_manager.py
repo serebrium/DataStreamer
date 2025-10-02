@@ -86,6 +86,9 @@ class DataManager:
     
     def filter_data(self, search_term="", section="", color="", container=""):
         """Filter data based on criteria"""
+        if self.data.empty:
+            return self.data.copy()
+            
         filtered_data = self.data.copy()
         
         if search_term:

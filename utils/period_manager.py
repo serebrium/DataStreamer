@@ -2,17 +2,26 @@ import psycopg2
 import os
 from datetime import datetime
 import json
+import pandas as pd
 
 class PeriodManager:
     def __init__(self):
-        self.db_url = os.getenv('DATABASE_URL')
+        self.db_url = os.environ.get('DATABASE_URL')
+        if not self.db_url:
+            print("Warning: DATABASE_URL environment variable is not set. Period management will be disabled.")
+            self.db_url = None
     
     def get_connection(self):
         """Get database connection"""
+        if not self.db_url:
+            raise ValueError("Database not available")
         return psycopg2.connect(self.db_url)
     
     def close_period(self, period_name, start_date, end_date, current_data_df):
         """Close current period and archive data"""
+        if not self.db_url:
+            raise ValueError("Database not available")
+            
         conn = self.get_connection()
         try:
             cursor = conn.cursor()
@@ -41,13 +50,19 @@ class PeriodManager:
             
             # Archive current data
             for _, row in current_data_df.iterrows():
+                # Safely convert values with proper error handling
+                nr = int(row['Nr']) if pd.notna(row['Nr']) else 0
+                sekcja = str(row['Sekcja']) if pd.notna(row['Sekcja']) else ''
+                mokre_netto = float(row['Mokre_netto']) if pd.notna(row['Mokre_netto']) else 0.0
+                suche_netto = float(row['Suche_netto']) if pd.notna(row['Suche_netto']) else 0.0
+                kolor = str(row['Kolor']) if pd.notna(row['Kolor']) else ''
+                pojemnik = str(row['Pojemnik']) if pd.notna(row['Pojemnik']) else ''
+                
                 cursor.execute("""
                     INSERT INTO archived_production 
                     (period_id, nr, sekcja, mokre_netto, suche_netto, kolor, pojemnik)
                     VALUES (%s, %s, %s, %s, %s, %s, %s)
-                """, (period_id, int(row['Nr']), str(row['Sekcja']), 
-                      float(row['Mokre_netto']), float(row['Suche_netto']), 
-                      str(row['Kolor']), str(row['Pojemnik'])))
+                """, (period_id, nr, sekcja, mokre_netto, suche_netto, kolor, pojemnik))
             
             conn.commit()
             cursor.close()
@@ -62,6 +77,9 @@ class PeriodManager:
     
     def get_all_periods(self):
         """Get all archived periods"""
+        if not self.db_url:
+            return []
+            
         conn = self.get_connection()
         try:
             cursor = conn.cursor()
@@ -97,6 +115,9 @@ class PeriodManager:
     
     def get_period_data(self, period_id):
         """Get archived data for a specific period"""
+        if not self.db_url:
+            return pd.DataFrame()
+            
         conn = self.get_connection()
         try:
             cursor = conn.cursor()
@@ -121,6 +142,9 @@ class PeriodManager:
     
     def get_period_by_id(self, period_id):
         """Get period details by ID"""
+        if not self.db_url:
+            return None
+            
         conn = self.get_connection()
         try:
             cursor = conn.cursor()
@@ -156,6 +180,9 @@ class PeriodManager:
     
     def delete_period(self, period_id):
         """Delete an archived period"""
+        if not self.db_url:
+            return False
+            
         conn = self.get_connection()
         try:
             cursor = conn.cursor()
@@ -172,6 +199,9 @@ class PeriodManager:
     
     def compare_periods(self, period_id_1, period_id_2):
         """Compare two periods"""
+        if not self.db_url:
+            raise ValueError("Database not available")
+            
         period1 = self.get_period_by_id(period_id_1)
         period2 = self.get_period_by_id(period_id_2)
         

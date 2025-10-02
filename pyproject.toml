@@ -1,7 +1,7 @@
 [project]
-name = "repl-nix-workspace"
-version = "0.1.0"
-description = "Add your description here"
+name = "smartsheet-production"
+version = "1.0.0"
+description = "Smart Sheet - Система управления производственными данными"
 requires-python = ">=3.11"
 dependencies = [
     "pandas>=2.3.3",
@@ -9,4 +9,15 @@ dependencies = [
     "psycopg2-binary>=2.9.10",
     "reportlab>=4.4.4",
     "streamlit>=1.50.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.uv]
+dev-dependencies = [
+    "pytest>=7.0.0",
+    "black>=23.0.0",
+    "flake8>=6.0.0",
 ]

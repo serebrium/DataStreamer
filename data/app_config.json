@@ -1,6 +1,11 @@
 {
   "title": "Smart Sheet - Система управления производственными данными",
   "data_source": "production_data.csv",
+  "version": "1.0.0",
+  "database": {
+    "type": "postgresql",
+    "required": true
+  },
   "features": {
     "data_management": {
       "add_record": true,
@@ -22,9 +27,20 @@
     },
     "export_import": {
       "csv_export": true,
-      "excel_export": true,
+      "excel_export": false,
       "json_export": true,
+      "pdf_export": true,
       "backup_restore": true
+    },
+    "period_management": {
+      "period_archiving": true,
+      "period_comparison": true,
+      "data_reset": true
     }
+  },
+  "ui": {
+    "languages": ["ru", "pl"],
+    "default_language": "ru",
+    "theme": "default"
   }
 }
