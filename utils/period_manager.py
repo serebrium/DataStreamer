@@ -154,23 +154,33 @@ class PeriodManager:
                         "start_date": start_date,
                         "end_date": end_date,
                         "total_records": int(len(current_data_df)),
-                        "total_wet": float(current_data_df["Mokre_netto"].sum())
-                        if not current_data_df.empty
-                        else 0.0,
-                        "total_dry": float(current_data_df["Suche_netto"].sum())
-                        if not current_data_df.empty
-                        else 0.0,
+                        "total_wet": (
+                            float(current_data_df["Mokre_netto"].sum())
+                            if not current_data_df.empty
+                            else 0.0
+                        ),
+                        "total_dry": (
+                            float(current_data_df["Suche_netto"].sum())
+                            if not current_data_df.empty
+                            else 0.0
+                        ),
                         "metadata": json.dumps(
                             {
-                                "sections": int(current_data_df["Sekcja"].nunique())
-                                if not current_data_df.empty
-                                else 0,
-                                "colors": int(current_data_df["Kolor"].nunique())
-                                if not current_data_df.empty
-                                else 0,
-                                "containers": int(current_data_df["Pojemnik"].nunique())
-                                if not current_data_df.empty
-                                else 0,
+                                "sections": (
+                                    int(current_data_df["Sekcja"].nunique())
+                                    if not current_data_df.empty
+                                    else 0
+                                ),
+                                "colors": (
+                                    int(current_data_df["Kolor"].nunique())
+                                    if not current_data_df.empty
+                                    else 0
+                                ),
+                                "containers": (
+                                    int(current_data_df["Pojemnik"].nunique())
+                                    if not current_data_df.empty
+                                    else 0
+                                ),
                             }
                         ),
                     },

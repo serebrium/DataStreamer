@@ -36,9 +36,11 @@ with st.sidebar:
         "Язык / Język",
         options=list(lang_options.keys()),
         format_func=lambda x: lang_options[x],
-        index=list(lang_options.keys()).index(st.session_state.language)
-        if st.session_state.language in lang_options
-        else 0,
+        index=(
+            list(lang_options.keys()).index(st.session_state.language)
+            if st.session_state.language in lang_options
+            else 0
+        ),
         key="language_select",
     )
     if selected_lang != st.session_state.language:
@@ -598,9 +600,11 @@ def render_periods():
                         with col4:
                             st.metric(
                                 get_text("sections"),
-                                period["metadata"].get("sections", 0)
-                                if period["metadata"]
-                                else 0,
+                                (
+                                    period["metadata"].get("sections", 0)
+                                    if period["metadata"]
+                                    else 0
+                                ),
                             )
 
                         if st.button(
