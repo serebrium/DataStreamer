@@ -51,3 +51,11 @@ coverage.xml
 # Reports and artifacts
 reports/
 *.pdf
+
+# Archive (optional - remove this line if you want to track archive/)
+archive/
+
+# Cleanup reports (temporary documentation)
+CLEANUP_REPORT.md
+BEFORE_AFTER.md
+PROJECT_CLEANUP_SUMMARY.txt
