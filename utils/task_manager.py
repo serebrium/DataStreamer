@@ -133,7 +133,13 @@ def _invalidate_task_caches() -> None:
 class TaskManager:
     """Manage CRUD operations for tasks table."""
 
-    def add_task(self, title: str, description: str = "", priority: str = "medium", deadline: Optional[str] = None) -> str:
+    def add_task(
+        self,
+        title: str,
+        description: str = "",
+        priority: str = "medium",
+        deadline: Optional[str] = None,
+    ) -> str:
         """Create and persist a new task.
 
         Args:
@@ -224,7 +230,9 @@ class TaskManager:
         if not kwargs:
             return False
 
-        allowed_updates = {k: v for k, v in kwargs.items() if k not in {"id", "created_at"}}
+        allowed_updates = {
+            k: v for k, v in kwargs.items() if k not in {"id", "created_at"}
+        }
         if not allowed_updates:
             return False
 

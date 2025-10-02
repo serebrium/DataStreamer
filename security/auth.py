@@ -17,7 +17,9 @@ def ensure_authenticated() -> str:
         users = st.secrets["credentials"]["users"]
         cookie = st.secrets["cookie"]
     except Exception as exc:  # pragma: no cover - configuration guard
-        raise RuntimeError("Streamlit secrets for authentication are not configured") from exc
+        raise RuntimeError(
+            "Streamlit secrets for authentication are not configured"
+        ) from exc
 
     credentials = {"usernames": {}}
     for user in users:

@@ -71,7 +71,9 @@ def _fetch_period_data(period_id: int) -> pd.DataFrame:
     )
     rows = [dict(row) for row in result.mappings().all()]
     if not rows:
-        return pd.DataFrame(columns=["Nr", "Sekcja", "Mokre_netto", "Suche_netto", "Kolor", "Pojemnik"])
+        return pd.DataFrame(
+            columns=["Nr", "Sekcja", "Mokre_netto", "Suche_netto", "Kolor", "Pojemnik"]
+        )
     df = pd.DataFrame(rows)
     df = df.rename(
         columns={
@@ -152,13 +154,25 @@ class PeriodManager:
                         "start_date": start_date,
                         "end_date": end_date,
                         "total_records": int(len(current_data_df)),
-                        "total_wet": float(current_data_df["Mokre_netto"].sum()) if not current_data_df.empty else 0.0,
-                        "total_dry": float(current_data_df["Suche_netto"].sum()) if not current_data_df.empty else 0.0,
-                        "metadata": json.dumps({
-                            "sections": int(current_data_df["Sekcja"].nunique()) if not current_data_df.empty else 0,
-                            "colors": int(current_data_df["Kolor"].nunique()) if not current_data_df.empty else 0,
-                            "containers": int(current_data_df["Pojemnik"].nunique()) if not current_data_df.empty else 0,
-                        }),
+                        "total_wet": float(current_data_df["Mokre_netto"].sum())
+                        if not current_data_df.empty
+                        else 0.0,
+                        "total_dry": float(current_data_df["Suche_netto"].sum())
+                        if not current_data_df.empty
+                        else 0.0,
+                        "metadata": json.dumps(
+                            {
+                                "sections": int(current_data_df["Sekcja"].nunique())
+                                if not current_data_df.empty
+                                else 0,
+                                "colors": int(current_data_df["Kolor"].nunique())
+                                if not current_data_df.empty
+                                else 0,
+                                "containers": int(current_data_df["Pojemnik"].nunique())
+                                if not current_data_df.empty
+                                else 0,
+                            }
+                        ),
                     },
                 )
                 period_id = insert_period.scalar_one()
@@ -234,7 +248,9 @@ class PeriodManager:
             bool: True when the deletion completes.
         """
         try:
-            execute_write("DELETE FROM periods WHERE id = :period_id", {"period_id": period_id})
+            execute_write(
+                "DELETE FROM periods WHERE id = :period_id", {"period_id": period_id}
+            )
         except SQLAlchemyError as exc:
             logger.exception("Error deleting period: %s", exc)
             raise Exception(f"Error deleting period: {exc}") from exc
@@ -267,9 +283,16 @@ class PeriodManager:
             "records_diff": period2["total_records"] - period1["total_records"],
             "wet_diff": period2["total_wet"] - period1["total_wet"],
             "dry_diff": period2["total_dry"] - period1["total_dry"],
-            "records_pct": _safe_ratio(period2["total_records"] - period1["total_records"], period1["total_records"]),
-            "wet_pct": _safe_ratio(period2["total_wet"] - period1["total_wet"], period1["total_wet"]),
-            "dry_pct": _safe_ratio(period2["total_dry"] - period1["total_dry"], period1["total_dry"]),
+            "records_pct": _safe_ratio(
+                period2["total_records"] - period1["total_records"],
+                period1["total_records"],
+            ),
+            "wet_pct": _safe_ratio(
+                period2["total_wet"] - period1["total_wet"], period1["total_wet"]
+            ),
+            "dry_pct": _safe_ratio(
+                period2["total_dry"] - period1["total_dry"], period1["total_dry"]
+            ),
         }
 
         return {
